@@ -41,6 +41,10 @@ module Renderers =
     [<Inline "$ds.push($v)">]
     let pushTo (ds: obj []) v = X<unit>
 
+    /// Copies the options, they can be shared by charts of different sizes.
+    [<Inline "Object.assign({aspectRatio: $ratio}, $options)">]
+    let internal withDefaultAspectRatio (ratio: float) (options: 'T) = X<'T>
+
     type internal PolarChartType =
         | PolarArea of ChartJs.PolarAreaChartOptions
         | Pie of ChartJs.PieDoughnutChartOptions
@@ -308,6 +312,10 @@ module Renderers =
 
         let RenderPolarAreaChart (chart : IPolarAreaChart<_>) size typ window =
             withNewCanvas size <| fun canvas ctx ->
+                // The chart type below gives the legend its items by slice, but also makes the chart square by default.
+                let keepSize (options: 'T when 'T :> ChartJs.Options) : 'T =
+                    let (Size (width, height)) = size
+                    withDefaultAspectRatio (float width / float height) options
                 let initial = mkInitial chart.DataSet None
                 let toBGColor = 
                     initial
@@ -336,7 +344,7 @@ module Renderers =
                                     |]
                             )
                         x.Labels <- toLabel
-                        ChartJs.ChartCreate(x, opts)
+                        ChartJs.ChartCreate(x, keepSize opts, Type = ChartJs.ChartType.PolarArea)
                     | PolarChartType.Pie opt ->
                         let x =
                             ChartJs.ChartData(
@@ -349,7 +357,7 @@ module Renderers =
                                     |]
                             )
                         x.Labels <- toLabel
-                        ChartJs.ChartCreate(x, opt)
+                        ChartJs.ChartCreate(x, keepSize opt, Type = ChartJs.ChartType.Pie)
                     | PolarChartType.Doughnut opt ->
                         let x =
                             ChartJs.ChartData(
@@ -362,7 +370,7 @@ module Renderers =
                                     |]
                             )
                         x.Labels <- toLabel
-                        ChartJs.ChartCreate(x, opt)
+                        ChartJs.ChartCreate(x, keepSize opt, Type = ChartJs.ChartType.Doughnut)
 
                 let rendered = ChartJs.Chart(canvas, cc)
                         
